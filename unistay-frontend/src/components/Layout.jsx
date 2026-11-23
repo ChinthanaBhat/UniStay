@@ -40,6 +40,9 @@ export default function Layout() {
             <NavLink to="/" end className={linkClass}>
               Home
             </NavLink>
+            <NavLink to="/listings" className={linkClass}>
+                Browse listings
+            </NavLink>
             {user ? (
               <>
                 <span className="px-3 py-2 text-sm">
