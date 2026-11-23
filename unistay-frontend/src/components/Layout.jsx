@@ -45,6 +45,11 @@ export default function Layout() {
             </NavLink>
             {user ? (
               <>
+              {user.role === "host" && (
+  <NavLink to="/host/listings" className={linkClass}>
+    My listings
+  </NavLink>
+)}
                 <span className="px-3 py-2 text-sm">
                   Signed in as {user.name} ({user.role})
                 </span>
