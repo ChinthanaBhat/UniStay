@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import api from "../api/client";
 import useAuth from "../hooks/useAuth";
 import { BrandMark, CloseIcon, MenuIcon, UserIcon } from "./Icons";
+import AssistantDock from "./AssistantDock";
 import CompareBar from "./CompareBar";
 import VerifyBanner from "./VerifyBanner";
 import WakeNotice from "./WakeNotice";
@@ -149,6 +150,9 @@ export default function Layout() {
                     Visits
                   </NavLink>
                 )}
+                <NavLink to="/assistant" className={linkClass}>
+                  Assistant
+                </NavLink>
               </>
             )}
 
@@ -247,6 +251,9 @@ export default function Layout() {
                       <span>Visits</span>
                     </NavLink>
                   )}
+                  <NavLink to="/assistant" onClick={closeMobile} className={mobileLinkClass}>
+                    <span>AI Assistant</span>
+                  </NavLink>
                 </>
               )}
               {user?.role === "host" && (
@@ -313,6 +320,7 @@ export default function Layout() {
       </main>
 
       <CompareBar />
+      <AssistantDock />
 
       <footer className="border-t border-ink/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -328,6 +336,7 @@ export default function Layout() {
             <Link to="/terms" className="font-semibold text-brand hover:text-brand-dark hover:underline">
               Terms
             </Link>
+            <span>© Copyright: chinthanagbhat@gmail.com</span>
             <span>Further query contact:chinthanagbhat@gmail.com</span>
           </div>
         </div>

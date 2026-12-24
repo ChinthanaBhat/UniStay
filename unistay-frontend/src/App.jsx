@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import ToastProvider from "./context/ToastProvider";
 import AuthProvider from "./context/AuthProvider";
 import WishlistProvider from "./context/WishlistProvider";
@@ -18,6 +18,7 @@ const Listings = lazy(() => import("./pages/Listings"));
 const ListingDetail = lazy(() => import("./pages/ListingDetail"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
 const MyInquiries = lazy(() => import("./pages/MyInquiries"));
+const Assistant = lazy(() => import("./pages/Assistant"));
 const Roommates = lazy(() => import("./pages/Roommates"));
 const Account = lazy(() => import("./pages/Account"));
 const MyListings = lazy(() => import("./pages/host/MyListings"));
@@ -53,9 +54,9 @@ export default function App() {
                     <Route element={<ProtectedRoute roles={["student", "admin"]} />}>
                       <Route path="wishlist" element={<Wishlist />} />
                       <Route path="inquiries" element={<MyInquiries />} />
+                      <Route path="assistant" element={<Assistant />} />
                       <Route path="roommates" element={<Roommates />} />
                     </Route>
-                    <Route path="assistant" element={<Navigate to="/" replace />} />
 
                     <Route element={<ProtectedRoute roles={["student", "host"]} />}>
                       <Route path="visits" element={<Visits />} />
