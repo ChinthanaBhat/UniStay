@@ -1,11 +1,11 @@
 // Client-side persistent cache + lightweight static fallback for State > District > City > Area > College dropdowns
 // so users in low-internet areas never get stuck on blank or endlessly spinning dropdowns.
 
-const STATES_KEY = "unistay:states:v4";
-const DISTRICTS_PREFIX = "unistay:districts:v4:";
-const CITIES_KEY = "unistay:cities:v4:";
-const AREAS_PREFIX = "unistay:areas:v4:";
-const CAMPUSES_PREFIX = "unistay:campuses:v4:";
+const STATES_KEY = "unistay:states:v5";
+const DISTRICTS_PREFIX = "unistay:districts:v5:";
+const CITIES_KEY = "unistay:cities:v5:";
+const AREAS_PREFIX = "unistay:areas:v5:";
+const CAMPUSES_PREFIX = "unistay:campuses:v5:";
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 export const FALLBACK_STATES = [
@@ -18,29 +18,67 @@ export const FALLBACK_STATES = [
 
 const FALLBACK_STATE_DISTRICTS = {
   karnataka: [
-    "Belagavi", "Bengaluru Urban", "Dakshina Kannada", "Davanagere", "Dharwad",
-    "Kalaburagi", "Mysuru", "Shivamogga", "Tumakuru", "Udupi",
+    "Bagalkote", "Ballari", "Belagavi", "Bengaluru Rural", "Bengaluru Urban", "Bidar",
+    "Chamarajanagar", "Chikkaballapura", "Chikkamagaluru", "Chitradurga",
+    "Dakshina Kannada", "Davanagere", "Dharwad", "Gadag", "Hassan", "Haveri",
+    "Kalaburagi", "Kodagu", "Kolar", "Koppal", "Mandya", "Mysuru", "Raichur",
+    "Ramanagara", "Shivamogga", "Tumakuru", "Udupi", "Uttara Kannada",
+    "Vijayanagara", "Vijayapura", "Yadgir",
   ],
-  maharashtra: ["Chhatrapati Sambhajinagar", "Kolhapur", "Mumbai City", "Nagpur", "Nashik", "Pune", "Thane"],
-  "tamil nadu": ["Chengalpattu", "Chennai", "Coimbatore", "Madurai", "Salem", "Thanjavur", "Tiruchirappalli", "Vellore"],
-  telangana: ["Hanumakonda", "Hyderabad"],
-  "andhra pradesh": ["Guntur", "Kakinada", "NTR", "SPSR Nellore", "Tirupati", "Visakhapatnam"],
-  kerala: ["Ernakulam", "Kannur", "Kottayam", "Kozhikode", "Thiruvananthapuram", "Thrissur"],
+  maharashtra: [
+    "Amravati", "Chhatrapati Sambhajinagar", "Jalgaon", "Kolhapur", "Mumbai City",
+    "Nagpur", "Nashik", "Pune", "Sangli", "Satara", "Solapur", "Thane",
+  ],
+  "tamil nadu": [
+    "Chengalpattu", "Chennai", "Coimbatore", "Erode", "Kanchipuram", "Kanyakumari",
+    "Madurai", "Salem", "Thanjavur", "Tiruchirappalli", "Tirunelveli", "Vellore",
+  ],
+  telangana: ["Hanumakonda", "Hyderabad", "Karimnagar", "Khammam", "Nizamabad", "Rangareddy"],
+  "andhra pradesh": [
+    "Anantapur", "Chittoor", "East Godavari", "Guntur", "Kakinada", "Kurnool",
+    "NTR", "SPSR Nellore", "Tirupati", "Visakhapatnam",
+  ],
+  kerala: [
+    "Alappuzha", "Ernakulam", "Idukki", "Kannur", "Kasaragod", "Kollam", "Kottayam",
+    "Kozhikode", "Malappuram", "Palakkad", "Pathanamthitta", "Thiruvananthapuram",
+    "Thrissur", "Wayanad",
+  ],
   delhi: ["New Delhi"],
   "west bengal": ["Kolkata", "Paschim Bardhaman"],
 };
 
 const FALLBACK_DISTRICT_CITIES = {
-  "karnataka|bengaluru urban": ["Bengaluru"],
-  "karnataka|dakshina kannada": ["Mangaluru", "Moodbidri"],
-  "karnataka|mysuru": ["Mysuru"],
-  "karnataka|udupi": ["Udupi-Manipal"],
-  "karnataka|dharwad": ["Hubballi-Dharwad"],
+  "karnataka|bagalkote": ["Bagalkote"],
+  "karnataka|ballari": ["Ballari"],
   "karnataka|belagavi": ["Belagavi"],
-  "karnataka|kalaburagi": ["Kalaburagi"],
+  "karnataka|bengaluru rural": ["Devanahalli", "Doddaballapura", "Hoskote", "Nelamangala"],
+  "karnataka|bengaluru urban": ["Bengaluru"],
+  "karnataka|bidar": ["Bidar"],
+  "karnataka|chamarajanagar": ["Chamarajanagar"],
+  "karnataka|chikkaballapura": ["Chikkaballapura", "Chintamani"],
+  "karnataka|chikkamagaluru": ["Chikkamagaluru"],
+  "karnataka|chitradurga": ["Chitradurga"],
+  "karnataka|dakshina kannada": ["Bantwal", "Belthangady", "Mangaluru", "Moodbidri", "Puttur", "Sullia"],
   "karnataka|davanagere": ["Davanagere"],
-  "karnataka|tumakuru": ["Tumakuru"],
-  "karnataka|shivamogga": ["Shivamogga"],
+  "karnataka|dharwad": ["Hubballi-Dharwad"],
+  "karnataka|gadag": ["Gadag"],
+  "karnataka|hassan": ["Arsikere", "Channarayapatna", "Hassan"],
+  "karnataka|haveri": ["Haveri"],
+  "karnataka|kalaburagi": ["Kalaburagi"],
+  "karnataka|kodagu": ["Kushalnagar", "Madikeri"],
+  "karnataka|kolar": ["Bangarapet", "KGF", "Kolar"],
+  "karnataka|koppal": ["Koppal"],
+  "karnataka|mandya": ["Mandya", "Nagamangala"],
+  "karnataka|mysuru": ["Mysuru", "Nanjangud"],
+  "karnataka|raichur": ["Raichur"],
+  "karnataka|ramanagara": ["Bidadi", "Channapatna", "Kanakapura", "Ramanagara"],
+  "karnataka|shivamogga": ["Bhadravati", "Sagara", "Shivamogga"],
+  "karnataka|tumakuru": ["Sira", "Tiptur", "Tumakuru"],
+  "karnataka|udupi": ["Karkala", "Kundapura", "Udupi-Manipal"],
+  "karnataka|uttara kannada": ["Bhatkal", "Karwar", "Kumta", "Sirsi"],
+  "karnataka|vijayanagara": ["Hosapete"],
+  "karnataka|vijayapura": ["Vijayapura"],
+  "karnataka|yadgir": ["Yadgir"],
   "maharashtra|mumbai city": ["Mumbai"],
   "maharashtra|thane": ["Navi Mumbai"],
   "maharashtra|pune": ["Pune"],

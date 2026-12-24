@@ -224,9 +224,24 @@ describe("curated campus catalog and multi-provider discovery", () => {
     const states = getCuratedStates();
     expect(states).toContain("Karnataka");
     const districts = getCuratedDistricts("Karnataka");
-    expect(districts).toEqual(expect.arrayContaining(["Bengaluru Urban", "Dakshina Kannada", "Mysuru"]));
+    expect(districts).toHaveLength(31);
+    expect(districts).toEqual(
+      expect.arrayContaining([
+        "Bagalkote",
+        "Bengaluru Rural",
+        "Bengaluru Urban",
+        "Dakshina Kannada",
+        "Hassan",
+        "Kodagu",
+        "Mandya",
+        "Mysuru",
+        "Udupi",
+        "Uttara Kannada",
+        "Vijayanagara",
+      ])
+    );
     const dkCities = getCuratedCities({ state: "Karnataka", district: "Dakshina Kannada" });
-    expect(dkCities).toEqual(expect.arrayContaining(["Mangaluru", "Moodbidri"]));
+    expect(dkCities).toEqual(expect.arrayContaining(["Mangaluru", "Moodbidri", "Puttur", "Sullia"]));
 
     const moodAll = getCuratedAreaColleges("Moodbidri", "");
     expect(moodAll.campuses.map((c) => c.name)).toContain(

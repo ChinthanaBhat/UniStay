@@ -142,17 +142,20 @@ out tags 300;`;
   return areas;
 }
 
-// Resolve coordinates for an area using multi-provider geocoding, then gather colleges/universities
-// within 8 km from Geoapify, Komoot Photon, and Overpass in parallel.
-async function fetchAreaCampusesExternal(city, area) {
-  const query = city ? `${area}, ${city}, India` : `${area}, India`;
+// Resolve coordinates for an area or city using multi-provider geocoding, then gather colleges/universities
+// within radiusKm from Geoapify, Komoot Photon, and Overpass in parallel.
+async function fetchAreaCampusesExternal(city, area, fallbackCenter = null, radiusKm = 8) {
+  const cleanArea = String(area || "").trim();
+  const query = cleanArea ? (city ? `${cleanArea}, ${city}, India` : `${cleanArea}, India`) : `${city}, India`;
   const hits = await geocodeIndia(query, 3).catch(() => []);
-  if (!hits.length) {
+  const areaCenter = hits.length
+    ? { latitude: hits[0].latitude, longitude: hits[0].longitude }
+    : fallbackCenter;
+  if (!areaCenter) {
     return { areaCenter: null, campuses: [] };
   }
 
-  const areaCenter = { latitude: hits[0].latitude, longitude: hits[0].longitude };
-  const radiusKm = 8;
+  const resolvedLabel = cleanArea || city || "City";
   const tasks = [];
 
   // Provider 1: Geoapify Places (education.university, education.college)
@@ -186,7 +189,7 @@ async function fetchAreaCampusesExternal(city, area) {
               _id: `geo-${p.place_id || idx}`,
               name,
               shortNames: [],
-              area,
+              area: cleanArea || p.suburb || p.district || resolvedLabel,
               city: city || "India",
               latitude: lat,
               longitude: lon,
@@ -233,7 +236,7 @@ async function fetchAreaCampusesExternal(city, area) {
               _id: `photon-${p.osm_type || "n"}-${p.osm_id || name.toLowerCase().slice(0, 12)}`,
               name,
               shortNames: [],
-              area,
+              area: cleanArea || p.suburb || p.district || resolvedLabel,
               city: city || "India",
               latitude: lat,
               longitude: lon,
@@ -270,7 +273,7 @@ out center 180;`;
                 _id: `osm-${el.type}-${el.id}`,
                 name,
                 shortNames: [],
-                area,
+                area: resolvedLabel,
                 city: city || "India",
                 latitude: lat,
                 longitude: lon,

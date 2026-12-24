@@ -337,7 +337,6 @@ export default function Layout() {
               Terms
             </Link>
             <span>© Copyright: chinthanagbhat@gmail.com</span>
-            <span>Further query contact:chinthanagbhat@gmail.com</span>
           </div>
         </div>
       </footer>

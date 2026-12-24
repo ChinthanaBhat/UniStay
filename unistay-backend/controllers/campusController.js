@@ -210,15 +210,8 @@ const listCampuses = asyncHandler(async (req, res) => {
   }
 
   const curated = getCuratedAreaColleges(city, area);
-  if (!area) {
-    const merged = dedupeCampuses([...dbCampuses, ...curated.campuses]);
-    merged.sort((a, b) => a.name.localeCompare(b.name));
-    const areaCenter = curated.areaCenter || getCityCenter(city) || averagePoint(merged);
-    res.set("Cache-Control", "public, max-age=300");
-    return res.json({ success: true, campuses: merged, areaCenter });
-  }
-
-  const cacheKey = `colleges:v3:${city.toLowerCase()}|${area.toLowerCase()}`;
+  const scopeArea = area || "__all__";
+  const cacheKey = `colleges:v3:${city.toLowerCase()}|${scopeArea.toLowerCase()}`;
   let external = await withTimeout(getCached(cacheKey), 1500, null);
 
   const hasInstantCampuses =
@@ -226,7 +219,12 @@ const listCampuses = asyncHandler(async (req, res) => {
 
   if (!external) {
     const loader = async () => {
-      const fresh = await fetchAreaCampusesExternal(city, area);
+      const fresh = await fetchAreaCampusesExternal(
+        city,
+        area,
+        getCityCenter(city),
+        area ? 8 : 12
+      );
       if (fresh.campuses.length > 0 || fresh.areaCenter) {
         await setCached(cacheKey, fresh, CACHE_MS);
       }
@@ -234,10 +232,10 @@ const listCampuses = asyncHandler(async (req, res) => {
     };
 
     if (hasInstantCampuses) {
-      refreshInBackground(cacheKey, loader);
+      if (area) refreshInBackground(cacheKey, loader);
       external = { campuses: [], areaCenter: curated.areaCenter };
     } else {
-      external = await withTimeout(loader(), 4000, {
+      external = await withTimeout(loader(), 4500, {
         campuses: [],
         areaCenter: curated.areaCenter,
       });
