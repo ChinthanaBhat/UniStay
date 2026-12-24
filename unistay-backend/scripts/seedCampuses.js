@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const connectDB = require("../config/db");
 const Campus = require("../models/Campus");
 const { geocodeIndia } = require("../utils/geocode");
+const { getCityMeta } = require("../utils/campusCatalog");
 
 // queries: tried in order until one is found.
 // manual: { lat, lng } only if all queries fail (copy from Google Maps or OpenStreetMap).
@@ -105,7 +106,19 @@ const COLLEGES = [
   { name: "Cambridge Institute of Technology", shortNames: ["CiTech"], area: "KR Puram", city: "Bengaluru",
     queries: ["Cambridge Institute of Technology, K R Puram, Bengaluru"] },
 
-  // Across India
+  // Across India & Moodbidri
+  { name: "Alva's Institute of Engineering and Technology", shortNames: ["AIET", "Alvas Institute of Technology", "Alva's Institute of Technology Moodbidri"], area: "Mijar", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.023614, lng: 74.967633 } },
+  { name: "Mangalore Institute of Technology and Engineering", shortNames: ["MITE", "MITE Moodbidri"], area: "Mijar", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.05194, lng: 74.96472 } },
+  { name: "Alva's Education Foundation (Vidyagiri)", shortNames: ["Alvas College", "Alvas Vidyagiri"], area: "Vidyagiri", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.063457, lng: 74.976774 } },
+  { name: "Alva's Homoeopathic Medical College", shortNames: ["Alvas Homoeopathic", "Alva's Homeopathy College"], area: "Mijar", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.026495, lng: 74.966358 } },
+  { name: "Sri Mahaveera College", shortNames: ["Mahaveera College Moodbidri"], area: "Moodbidri Town", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.064003, lng: 75.015352 } },
+  { name: "Shri Dhaval College", shortNames: ["Dhaval College Moodbidri"], area: "Moodbidri Town", city: "Moodbidri", district: "Dakshina Kannada", state: "Karnataka",
+    manual: { lat: 13.073487, lng: 75.00205 } },
   { name: "University of Mysuru", shortNames: ["UOM"], area: "Mysuru", city: "Mysuru",
     queries: ["University of Mysore, Mysuru"] },
   { name: "IIT Madras", shortNames: ["IITM"], area: "Chennai (Adyar)", city: "Chennai",
@@ -160,6 +173,7 @@ async function run() {
       continue;
     }
 
+    const meta = getCityMeta(c.city || "Bengaluru");
     await Campus.updateOne(
       { name: c.name },
       {
@@ -167,6 +181,8 @@ async function run() {
         shortNames: c.shortNames,
         area: c.area,
         city: c.city || "Bengaluru",
+        district: c.district || meta?.district || "",
+        state: c.state || meta?.state || "",
         latitude: lat,
         longitude: lng,
       },

@@ -1,10 +1,54 @@
-// Client-side persistent cache + lightweight static fallback for City > Area > College dropdowns
+// Client-side persistent cache + lightweight static fallback for State > District > City > Area > College dropdowns
 // so users in low-internet areas never get stuck on blank or endlessly spinning dropdowns.
 
-const CITIES_KEY = "unistay:cities:v3";
-const AREAS_PREFIX = "unistay:areas:v3:";
-const CAMPUSES_PREFIX = "unistay:campuses:v3:";
+const STATES_KEY = "unistay:states:v4";
+const DISTRICTS_PREFIX = "unistay:districts:v4:";
+const CITIES_KEY = "unistay:cities:v4:";
+const AREAS_PREFIX = "unistay:areas:v4:";
+const CAMPUSES_PREFIX = "unistay:campuses:v4:";
 const TTL_MS = 24 * 60 * 60 * 1000;
+
+export const FALLBACK_STATES = [
+  "Andhra Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Delhi", "Goa",
+  "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand",
+  "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
+  "Odisha", "Puducherry", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana",
+  "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+];
+
+const FALLBACK_STATE_DISTRICTS = {
+  karnataka: [
+    "Belagavi", "Bengaluru Urban", "Dakshina Kannada", "Davanagere", "Dharwad",
+    "Kalaburagi", "Mysuru", "Shivamogga", "Tumakuru", "Udupi",
+  ],
+  maharashtra: ["Chhatrapati Sambhajinagar", "Kolhapur", "Mumbai City", "Nagpur", "Nashik", "Pune", "Thane"],
+  "tamil nadu": ["Chengalpattu", "Chennai", "Coimbatore", "Madurai", "Salem", "Thanjavur", "Tiruchirappalli", "Vellore"],
+  telangana: ["Hanumakonda", "Hyderabad"],
+  "andhra pradesh": ["Guntur", "Kakinada", "NTR", "SPSR Nellore", "Tirupati", "Visakhapatnam"],
+  kerala: ["Ernakulam", "Kannur", "Kottayam", "Kozhikode", "Thiruvananthapuram", "Thrissur"],
+  delhi: ["New Delhi"],
+  "west bengal": ["Kolkata", "Paschim Bardhaman"],
+};
+
+const FALLBACK_DISTRICT_CITIES = {
+  "karnataka|bengaluru urban": ["Bengaluru"],
+  "karnataka|dakshina kannada": ["Mangaluru", "Moodbidri"],
+  "karnataka|mysuru": ["Mysuru"],
+  "karnataka|udupi": ["Udupi-Manipal"],
+  "karnataka|dharwad": ["Hubballi-Dharwad"],
+  "karnataka|belagavi": ["Belagavi"],
+  "karnataka|kalaburagi": ["Kalaburagi"],
+  "karnataka|davanagere": ["Davanagere"],
+  "karnataka|tumakuru": ["Tumakuru"],
+  "karnataka|shivamogga": ["Shivamogga"],
+  "maharashtra|mumbai city": ["Mumbai"],
+  "maharashtra|thane": ["Navi Mumbai"],
+  "maharashtra|pune": ["Pune"],
+  "tamil nadu|chennai": ["Chennai"],
+  "telangana|hyderabad": ["Hyderabad"],
+  "delhi|new delhi": ["Delhi"],
+  "west bengal|kolkata": ["Kolkata"],
+};
 
 export const FALLBACK_CITIES = [
   "Bengaluru",
@@ -12,6 +56,8 @@ export const FALLBACK_CITIES = [
   "Delhi",
   "Hyderabad",
   "Kolkata",
+  "Mangaluru",
+  "Moodbidri",
   "Mumbai",
   "Mysuru",
   "Pune",
@@ -44,6 +90,7 @@ const FALLBACK_CITY_AREAS = {
     "Vasanth Nagar", "Victoria Layout", "Vidyaranyapura", "Vijayanagar", "Vimanapura", "Vivek Nagar",
     "VV Puram", "Whitefield", "Wilson Garden", "Yelahanka", "Yelahanka New Town", "Yeshwanthpur",
   ],
+  moodbidri: ["Mijar", "Moodbidri Town", "Vidyagiri"],
   mysuru: ["Bannimantap", "Bogadi", "Gokulam", "Hebbal", "Hootagalli", "Jayalakshmipuram", "Kuvempunagar", "Nazarbad", "Saraswathipuram", "Vijayanagar", "VV Mohalla"],
   mumbai: ["Airoli", "Andheri", "Bandra", "Borivali", "Chembur", "Colaba", "Dadar", "Fort", "Ghatkopar", "Goregaon", "Juhu", "Kandivali", "Kurla", "Lower Parel", "Malad", "Matunga", "Mulund", "Powai", "Santacruz", "Vashi", "Vile Parle", "Wadala", "Worli"],
   pune: ["Akurdi", "Aundh", "Balewadi", "Baner", "Bavdhan", "Camp", "Chinchwad", "Deccan Gymkhana", "Ganeshkhind", "Hadapsar", "Hinjewadi", "Kalyani Nagar", "Karve Nagar", "Katraj", "Kharadi", "Koregaon Park", "Kothrud", "Magarpatta", "Pashan", "Pimpri", "Shivajinagar", "Viman Nagar", "Wagholi", "Wakad"],
@@ -264,18 +311,92 @@ function writeStorage(key, data) {
 function cityKey(city) {
   const c = String(city || "").trim().toLowerCase();
   if (c === "bangalore") return "bengaluru";
+  if (c === "moodabidri") return "moodbidri";
   if (c === "new delhi") return "delhi";
   return c;
 }
 
-export function getCachedCities() {
-  const hit = readStorage(CITIES_KEY);
-  return Array.isArray(hit) && hit.length > 0 ? hit : FALLBACK_CITIES;
+const FALLBACK_MOODBIDRI_COLLEGES = {
+  __all__: {
+    areaCenter: { latitude: 13.0684, longitude: 74.9947 },
+    campuses: [
+      { _id: "cat-aiet", name: "Alva's Institute of Engineering and Technology", latitude: 13.023614, longitude: 74.967633 },
+      { _id: "cat-mite", name: "Mangalore Institute of Technology and Engineering", latitude: 13.05194, longitude: 74.96472 },
+      { _id: "cat-alvas-ef", name: "Alva's Education Foundation (Vidyagiri)", latitude: 13.063457, longitude: 74.976774 },
+      { _id: "cat-alvas-hom", name: "Alva's Homoeopathic Medical College", latitude: 13.026495, longitude: 74.966358 },
+      { _id: "cat-mahaveera", name: "Sri Mahaveera College", latitude: 13.064003, longitude: 75.015352 },
+      { _id: "cat-dhaval", name: "Shri Dhaval College", latitude: 13.073487, longitude: 75.00205 },
+    ],
+  },
+  mijar: {
+    areaCenter: { latitude: 13.0236, longitude: 74.9676 },
+    campuses: [
+      { _id: "cat-aiet", name: "Alva's Institute of Engineering and Technology", latitude: 13.023614, longitude: 74.967633 },
+      { _id: "cat-mite", name: "Mangalore Institute of Technology and Engineering", latitude: 13.05194, longitude: 74.96472 },
+      { _id: "cat-alvas-hom", name: "Alva's Homoeopathic Medical College", latitude: 13.026495, longitude: 74.966358 },
+    ],
+  },
+  vidyagiri: {
+    areaCenter: { latitude: 13.0635, longitude: 74.9768 },
+    campuses: [
+      { _id: "cat-alvas-ef", name: "Alva's Education Foundation (Vidyagiri)", latitude: 13.063457, longitude: 74.976774 },
+    ],
+  },
+  "moodbidri town": {
+    areaCenter: { latitude: 13.0684, longitude: 74.9947 },
+    campuses: [
+      { _id: "cat-mahaveera", name: "Sri Mahaveera College", latitude: 13.064003, longitude: 75.015352 },
+      { _id: "cat-dhaval", name: "Shri Dhaval College", latitude: 13.073487, longitude: 75.00205 },
+    ],
+  },
+};
+
+export function getCachedStates() {
+  const hit = readStorage(STATES_KEY);
+  return Array.isArray(hit) && hit.length > 0 ? hit : FALLBACK_STATES;
 }
 
-export function setCachedCities(cities) {
+export function setCachedStates(states) {
+  if (Array.isArray(states) && states.length > 0) {
+    writeStorage(STATES_KEY, states);
+  }
+}
+
+export function getCachedDistricts(state) {
+  const sk = String(state || "").trim().toLowerCase();
+  if (!sk) return [];
+  const hit = readStorage(`${DISTRICTS_PREFIX}${sk}`);
+  const baseline = FALLBACK_STATE_DISTRICTS[sk] || [];
+  if (Array.isArray(hit) && hit.length > 0) return dedupeStrings([...baseline, ...hit]);
+  return baseline;
+}
+
+export function setCachedDistricts(state, districts) {
+  const sk = String(state || "").trim().toLowerCase();
+  if (sk && Array.isArray(districts) && districts.length > 0) {
+    writeStorage(`${DISTRICTS_PREFIX}${sk}`, dedupeStrings(districts));
+  }
+}
+
+function cityScopeKey(state, district) {
+  return `${String(state || "").trim().toLowerCase()}|${String(district || "").trim().toLowerCase()}`;
+}
+
+export function getCachedCities(state = "", district = "") {
+  const scope = cityScopeKey(state, district);
+  const hit = readStorage(`${CITIES_KEY}${scope}`);
+  const baseline =
+    state || district ? FALLBACK_DISTRICT_CITIES[scope] || [] : FALLBACK_CITIES;
+  if (Array.isArray(hit) && hit.length > 0) {
+    return state || district ? dedupeStrings([...baseline, ...hit]) : hit;
+  }
+  return baseline;
+}
+
+export function setCachedCities(cities, state = "", district = "") {
   if (Array.isArray(cities) && cities.length > 0) {
-    writeStorage(CITIES_KEY, cities);
+    const scope = cityScopeKey(state, district);
+    writeStorage(`${CITIES_KEY}${scope}`, cities);
   }
 }
 
@@ -346,10 +467,22 @@ export function setCachedAreas(city, areas) {
   }
 }
 
-export function getCachedCampuses(city, area) {
+function fallbackCampusesFor(ck, ak) {
+  if (ck === "moodbidri" || ck === "moodabidri") {
+    return FALLBACK_MOODBIDRI_COLLEGES[ak || "__all__"] || { campuses: [], areaCenter: null };
+  }
+  if (!ck || ck === "bengaluru") {
+    if (ak) return FALLBACK_BLR_COLLEGES[ak] || FALLBACK_BLR_COLLEGES[normalizeLabel(ak)] || { campuses: [], areaCenter: null };
+    const allBlr = Object.values(FALLBACK_BLR_COLLEGES).flatMap((v) => v.campuses);
+    return { campuses: dedupeCampusList(allBlr), areaCenter: { latitude: 12.9716, longitude: 77.5946 } };
+  }
+  return { campuses: [], areaCenter: null };
+}
+
+export function getCachedCampuses(city, area = "") {
   const ck = cityKey(city);
   const ak = String(area || "").trim().toLowerCase();
-  if (!ak) return { campuses: [], areaCenter: null };
+  if (!ck && !ak) return { campuses: [], areaCenter: null };
   const hit = readStorage(`${CAMPUSES_PREFIX}${ck}|${ak}`);
   if (hit && (Array.isArray(hit.campuses) || hit.areaCenter)) {
     return {
@@ -357,16 +490,13 @@ export function getCachedCampuses(city, area) {
       areaCenter: hit.areaCenter || null,
     };
   }
-  if (!ck || ck === "bengaluru") {
-    return FALLBACK_BLR_COLLEGES[ak] || { campuses: [], areaCenter: null };
-  }
-  return { campuses: [], areaCenter: null };
+  return fallbackCampusesFor(ck, ak);
 }
 
 export function setCachedCampuses(city, area, payload) {
   const ck = cityKey(city);
   const ak = String(area || "").trim().toLowerCase();
-  if (!ak || !payload) return;
+  if ((!ck && !ak) || !payload) return;
   if ((payload.campuses || []).length > 0 || payload.areaCenter) {
     writeStorage(`${CAMPUSES_PREFIX}${ck}|${ak}`, {
       campuses: dedupeCampusList(payload.campuses || []),

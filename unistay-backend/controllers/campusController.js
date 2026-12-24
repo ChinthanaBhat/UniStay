@@ -2,7 +2,11 @@ const asyncHandler = require("express-async-handler");
 const Campus = require("../models/Campus");
 const { getCached, setCached } = require("../utils/cache");
 const {
+  getCityMeta,
   getCityCenter,
+  getCuratedStates,
+  getCuratedDistricts,
+  getCuratedCities,
   getCuratedAreas,
   getCuratedAreaColleges,
 } = require("../utils/campusCatalog");
@@ -92,18 +96,57 @@ function mergeUniqueStrings(lists) {
   });
 }
 
-// GET /api/campuses/cities
+function exactInsensitiveRegex(value) {
+  return new RegExp(`^${escapeRegex(String(value || "").trim())}$`, "i");
+}
+
+// GET /api/campuses/states
+const listStates = asyncHandler(async (req, res) => {
+  const dbStates = await withTimeout(Campus.distinct("state"), 2500, []);
+  const states = mergeUniqueStrings([getCuratedStates(), dbStates]);
+  res.set("Cache-Control", "public, max-age=300");
+  res.json({ success: true, states });
+});
+
+// GET /api/campuses/districts?state=Karnataka
+const listDistricts = asyncHandler(async (req, res) => {
+  const state = (req.query.state || "").trim();
+  const filter = state ? { state: exactInsensitiveRegex(state) } : {};
+  const dbDistricts = await withTimeout(Campus.distinct("district", filter), 2500, []);
+  const districts = mergeUniqueStrings([getCuratedDistricts(state), dbDistricts]);
+  res.set("Cache-Control", "public, max-age=300");
+  res.json({ success: true, districts });
+});
+
+// GET /api/campuses/cities?state=Karnataka&district=Dakshina%20Kannada
 const listCities = asyncHandler(async (req, res) => {
-  const dbCities = await withTimeout(Campus.distinct("city"), 2500, []);
-  const cities = mergeUniqueStrings([DEFAULT_CITIES, dbCities.map(canonicalCity)]);
+  const state = (req.query.state || "").trim();
+  const district = (req.query.district || "").trim();
+  const filter = {};
+  if (state) filter.state = exactInsensitiveRegex(state);
+  if (district) filter.district = exactInsensitiveRegex(district);
+
+  const dbCities = await withTimeout(Campus.distinct("city", filter), 2500, []);
+  const curatedCities = getCuratedCities({ state, district });
+  const lists = state || district
+    ? [curatedCities, dbCities.map(canonicalCity)]
+    : [DEFAULT_CITIES, curatedCities, dbCities.map(canonicalCity)];
+  const cities = mergeUniqueStrings(lists);
+
   res.set("Cache-Control", "public, max-age=300");
   res.json({ success: true, cities });
 });
 
 // GET /api/campuses/areas?city=Bengaluru
 const listAreas = asyncHandler(async (req, res) => {
+  const state = (req.query.state || "").trim();
+  const district = (req.query.district || "").trim();
   const city = (req.query.city || "").trim();
-  const dbFilter = city ? { city: cityFilterRegex(city) } : {};
+  const dbFilter = {};
+  if (state) dbFilter.state = exactInsensitiveRegex(state);
+  if (district) dbFilter.district = exactInsensitiveRegex(district);
+  if (city) dbFilter.city = cityFilterRegex(city);
+
   const dbAreas = await withTimeout(Campus.distinct("area", dbFilter), 2500, []);
 
   if (!city) {
@@ -139,30 +182,42 @@ const listAreas = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/campuses?city=Bengaluru&area=Basavanagudi
+// GET /api/campuses?state=Karnataka&district=Dakshina%20Kannada&city=Moodbidri&area=Mijar
 const listCampuses = asyncHandler(async (req, res) => {
+  const state = (req.query.state || "").trim();
+  const district = (req.query.district || "").trim();
   const city = (req.query.city || "").trim();
   const area = (req.query.area || "").trim();
 
   const filter = {};
+  if (state) filter.state = exactInsensitiveRegex(state);
+  if (district) filter.district = exactInsensitiveRegex(district);
   if (city) filter.city = cityFilterRegex(city);
   if (area) filter.area = areaFilterRegex(area);
 
   const dbCampuses = await withTimeout(
     Campus.find(filter)
-      .select("name shortNames area city latitude longitude")
+      .select("name shortNames area city district state latitude longitude")
       .sort({ name: 1 })
       .lean(),
     2500,
     []
   );
 
-  if (!area) {
+  if (!city && !area) {
     res.set("Cache-Control", "public, max-age=300");
     return res.json({ success: true, campuses: dbCampuses });
   }
 
   const curated = getCuratedAreaColleges(city, area);
+  if (!area) {
+    const merged = dedupeCampuses([...dbCampuses, ...curated.campuses]);
+    merged.sort((a, b) => a.name.localeCompare(b.name));
+    const areaCenter = curated.areaCenter || getCityCenter(city) || averagePoint(merged);
+    res.set("Cache-Control", "public, max-age=300");
+    return res.json({ success: true, campuses: merged, areaCenter });
+  }
+
   const cacheKey = `colleges:v3:${city.toLowerCase()}|${area.toLowerCase()}`;
   let external = await withTimeout(getCached(cacheKey), 1500, null);
 
@@ -194,10 +249,10 @@ const listCampuses = asyncHandler(async (req, res) => {
   merged.sort((a, b) => a.name.localeCompare(b.name));
 
   const areaCenter =
-    external?.areaCenter || curated.areaCenter || averagePoint(merged);
+    external?.areaCenter || curated.areaCenter || getCityCenter(city) || averagePoint(merged);
 
   res.set("Cache-Control", "public, max-age=300");
   res.json({ success: true, campuses: merged, areaCenter });
 });
 
-module.exports = { listCities, listAreas, listCampuses };
+module.exports = { listStates, listDistricts, listCities, listAreas, listCampuses };

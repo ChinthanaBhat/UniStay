@@ -45,57 +45,68 @@ function finish(places, lat, lng) {
   return unique.slice(0, 80);
 }
 
-// Geoapify Places API (free plan: 3,000 requests a day). Returns null when it cannot be used.
-async function fromGeoapify(lat, lng, radiusKm) {
+function geoapifyQuery(lat, lng, radiusKm, categories, limit = 100) {
   const key = process.env.GEOAPIFY_API_KEY;
   if (!key) return null;
 
   const params = new URLSearchParams({
-    categories: GEOAPIFY_CATEGORIES.join(","),
+    categories: categories.join(","),
     filter: `circle:${lng},${lat},${Math.round(radiusKm * 1000)}`,
     bias: `proximity:${lng},${lat}`,
-    limit: "100",
+    limit: String(limit),
     apiKey: key,
   });
 
-  try {
-    const response = await fetch(`https://api.geoapify.com/v2/places?${params.toString()}`, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(8000),
+  return fetch(`https://api.geoapify.com/v2/places?${params.toString()}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
+function mapGeoapifyFeatures(data) {
+  const places = [];
+  (data.features || []).forEach((f, i) => {
+    const p = f.properties || {};
+    const coords = f.geometry?.coordinates || [];
+    const pLat = p.lat ?? coords[1];
+    const pLon = p.lon ?? coords[0];
+    if (typeof pLat !== "number" || typeof pLon !== "number") return;
+
+    const name = (p.name || "").trim() || "Unnamed student accommodation";
+    const categories = p.categories || [];
+    let type = "Accommodation";
+    if (categories.includes("accommodation.hostel")) type = "Hostel";
+    else if (categories.includes("accommodation.guest_house")) type = "Guest house";
+    else if (categories.includes("accommodation.apartment")) type = "Apartment / Stay";
+    else if (categories.includes("accommodation.motel")) type = "Motel";
+    else if (categories.includes("accommodation.hotel")) type = "Lodge / Hotel";
+
+    places.push({
+      id: p.place_id || `geoapify-${i}`,
+      name,
+      type: typeFromName(name, type),
+      latitude: pLat,
+      longitude: pLon,
+      ...(p.formatted || p.address_line2 ? { address: p.formatted || p.address_line2 } : {}),
+      osmUrl: `https://www.openstreetmap.org/?mlat=${pLat}&mlon=${pLon}#map=18/${pLat}/${pLon}`,
     });
+  });
+  return places;
+}
+
+// Geoapify Places API (free plan: 3,000 requests a day). Returns null when it cannot be used.
+async function fromGeoapify(lat, lng, radiusKm, categories = GEOAPIFY_CATEGORIES) {
+  if (!process.env.GEOAPIFY_API_KEY) return null;
+
+  try {
+    const response = await geoapifyQuery(lat, lng, radiusKm, categories);
+    if (!response) return null;
     if (!response.ok) {
       console.warn(`[geoapify] answered HTTP ${response.status}`);
       return null;
     }
     const data = await response.json();
-
-    const places = [];
-    (data.features || []).forEach((f, i) => {
-      const p = f.properties || {};
-      const coords = f.geometry?.coordinates || [];
-      const pLat = p.lat ?? coords[1];
-      const pLon = p.lon ?? coords[0];
-      if (typeof pLat !== "number" || typeof pLon !== "number") return;
-
-      const name = (p.name || "").trim() || "Unnamed student accommodation";
-      const categories = p.categories || [];
-      let type = "Accommodation";
-      if (categories.includes("accommodation.hostel")) type = "Hostel";
-      else if (categories.includes("accommodation.guest_house")) type = "Guest house";
-      else if (categories.includes("accommodation.apartment")) type = "Apartment / Stay";
-      else if (categories.includes("accommodation.motel")) type = "Motel";
-
-      places.push({
-        id: p.place_id || `geoapify-${i}`,
-        name,
-        type: typeFromName(name, type),
-        latitude: pLat,
-        longitude: pLon,
-        ...(p.formatted || p.address_line2 ? { address: p.formatted || p.address_line2 } : {}),
-        osmUrl: `https://www.openstreetmap.org/?mlat=${pLat}&mlon=${pLon}#map=18/${pLat}/${pLon}`,
-      });
-    });
-    return places;
+    return mapGeoapifyFeatures(data);
   } catch (err) {
     console.warn(`[geoapify] failed: ${err.name} ${err.message}`);
     return null;
@@ -223,6 +234,14 @@ async function getOsmNearby({ lat, lng, radiusKm }) {
     if (fromOsm && fromOsm.length > 0) {
       places = fromOsm;
       source = "overpass";
+    }
+  }
+  if (!places || places.length === 0) {
+    // Smaller college towns (e.g. Moodbidri) often tag local stays under broad accommodation/hotels.
+    const broad = await fromGeoapify(lat, lng, Math.max(radiusKm, 8), ["accommodation"]);
+    if (broad && broad.length > 0) {
+      places = broad;
+      source = "geoapify";
     }
   }
 

@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import api, { errorMessage } from "../api/client";
-import {
-  getCachedAreas,
-  getCachedCampuses,
-  getCachedCities,
-  setCachedAreas,
-  setCachedCampuses,
-  setCachedCities,
-} from "../utils/campusCache";
+import useCampusHierarchy from "../hooks/useCampusHierarchy";
 import ListingCard from "../components/ListingCard";
 import ListingCardSkeleton from "../components/ListingCardSkeleton";
 import ListingsMap from "../components/ListingsMap";
@@ -55,16 +48,30 @@ export default function Listings() {
   const [placeLoading, setPlaceLoading] = useState(false);
   const [placeError, setPlaceError] = useState("");
 
-  const [cities, setCities] = useState(() => getCachedCities());
-  const [city, setCity] = useState("");
-  const [areas, setAreas] = useState([]);
-  const [areasLoading, setAreasLoading] = useState(false);
-  const [area, setArea] = useState("");
-  const [campuses, setCampuses] = useState([]);
-  const [campusesLoading, setCampusesLoading] = useState(false);
-  const [areaCenter, setAreaCenter] = useState(null);
-  const [campusId, setCampusId] = useState("");
-  const [campusError, setCampusError] = useState("");
+  const {
+    states,
+    stateName,
+    districts,
+    districtsLoading,
+    district,
+    cities,
+    citiesLoading,
+    city,
+    areas,
+    areasLoading,
+    area,
+    campuses,
+    campusesLoading,
+    areaCenter,
+    campusId,
+    campusError,
+    setCampusId,
+    handleStateChange,
+    handleDistrictChange,
+    handleCityChange,
+    handleAreaChange,
+    resetHierarchy,
+  } = useCampusHierarchy();
 
   const [resultState, setResultState] = useState({
     queryKey: "",
@@ -162,92 +169,6 @@ export default function Listings() {
     };
   }, [query]);
 
-  // City list for the first dropdown.
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get("/campuses/cities")
-      .then((res) => {
-        if (cancelled) return;
-        const fresh = res.data.cities || [];
-        if (fresh.length > 0) {
-          setCities(fresh);
-          setCachedCities(fresh);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled && getCachedCities().length === 0) {
-          setCampusError(errorMessage(err));
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Area list for the second dropdown, loaded when a city is chosen.
-  useEffect(() => {
-    if (!city) {
-      return undefined;
-    }
-    let cancelled = false;
-    api
-      .get("/campuses/areas", { params: { city } })
-      .then((res) => {
-        if (cancelled) return;
-        const fresh = res.data.areas || [];
-        if (fresh.length > 0) {
-          setAreas(fresh);
-          setCachedAreas(city, fresh);
-        }
-        setCampusError("");
-      })
-      .catch((err) => {
-        if (!cancelled && getCachedAreas(city).length === 0) {
-          setCampusError(errorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setAreasLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [city]);
-
-  // College list for the third dropdown, loaded when an area is chosen.
-  useEffect(() => {
-    if (!area) {
-      return undefined;
-    }
-    let cancelled = false;
-    api
-      .get("/campuses", { params: { city, area } })
-      .then((res) => {
-        if (cancelled) return;
-        const nextCampuses = res.data.campuses || [];
-        const nextCenter = res.data.areaCenter || null;
-        if (nextCampuses.length > 0 || nextCenter) {
-          setCampuses(nextCampuses);
-          setAreaCenter(nextCenter);
-          setCachedCampuses(city, area, { campuses: nextCampuses, areaCenter: nextCenter });
-        }
-        setCampusError("");
-      })
-      .catch((err) => {
-        const instant = getCachedCampuses(city, area);
-        if (!cancelled && instant.campuses.length === 0 && !instant.areaCenter) {
-          setCampusError(errorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setCampusesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [city, area]);
-
   async function loadMore() {
     setLoadingMore(true);
     try {
@@ -267,36 +188,12 @@ export default function Listings() {
     }
   }
 
-  function handleCityChange(e) {
-    const next = e.target.value;
-    const instantAreas = next ? getCachedAreas(next) : [];
-    setCity(next);
-    setArea("");
-    setAreas(instantAreas);
-    setCampusId("");
-    setCampuses([]);
-    setAreaCenter(null);
-    setCampusError("");
-    setAreasLoading(Boolean(next) && instantAreas.length === 0);
-  }
-
-  function handleAreaChange(e) {
-    const next = e.target.value;
-    const instant = next ? getCachedCampuses(city, next) : { campuses: [], areaCenter: null };
-    setArea(next);
-    setCampusId("");
-    setCampuses(instant.campuses);
-    setAreaCenter(instant.areaCenter);
-    setCampusError("");
-    setCampusesLoading(Boolean(next) && instant.campuses.length === 0 && !instant.areaCenter);
-  }
-
   function handleCampusChange(e) {
     const id = e.target.value;
     setCampusId(id);
     if (id === "__area__" && areaCenter) {
       choosePlace({
-        name: city ? `${area}, ${city}` : area,
+        name: [area, city, district, stateName].filter(Boolean).join(", "),
         latitude: areaCenter.latitude,
         longitude: areaCenter.longitude,
       });
@@ -384,12 +281,7 @@ export default function Listings() {
   function handleClear() {
     const reset = { ...Object.fromEntries(NEARBY_FILTERS.map((k) => [k, ""])), radius: "3" };
     setForm(reset);
-    setCity("");
-    setAreas([]);
-    setArea("");
-    setCampuses([]);
-    setAreaCenter(null);
-    setCampusId("");
+    resetHierarchy();
     setSearchParams({});
   }
 
@@ -422,16 +314,73 @@ export default function Listings() {
 
       <form
         onSubmit={findPlaces}
-        aria-label="Search near a city, college or area"
+        aria-label="Search near a state, district, city, area or college"
         className="ui-card space-y-4 p-5"
       >
         <div className="grid gap-4 md:grid-cols-12 md:items-end">
-          <div className="min-w-0 md:col-span-3">
-            <label htmlFor="city" className="text-xs font-semibold uppercase tracking-wide text-muted">
-              1. City
+          <div className="min-w-0 md:col-span-4">
+            <label htmlFor="state" className="text-xs font-semibold uppercase tracking-wide text-muted">
+              1. State
             </label>
-            <select id="city" value={city} onChange={handleCityChange} className="ui-input">
-              <option value="">Select a city</option>
+            <select
+              id="state"
+              value={stateName}
+              onChange={(e) => handleStateChange(e.target.value)}
+              className="ui-input"
+            >
+              <option value="">Select a state</option>
+              {states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="min-w-0 md:col-span-4">
+            <label htmlFor="district" className="text-xs font-semibold uppercase tracking-wide text-muted">
+              2. District
+            </label>
+            <select
+              id="district"
+              value={district}
+              onChange={(e) => handleDistrictChange(e.target.value)}
+              disabled={!stateName || districtsLoading}
+              className="ui-input disabled:bg-surface disabled:text-muted"
+            >
+              <option value="">
+                {!stateName
+                  ? "Select a state first"
+                  : districtsLoading
+                    ? "Loading districts..."
+                    : `Select a district (${districts.length})`}
+              </option>
+              {districts.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="min-w-0 md:col-span-4">
+            <label htmlFor="city" className="text-xs font-semibold uppercase tracking-wide text-muted">
+              3. City / Town
+            </label>
+            <select
+              id="city"
+              value={city}
+              onChange={(e) => handleCityChange(e.target.value)}
+              disabled={!district || citiesLoading}
+              className="ui-input disabled:bg-surface disabled:text-muted"
+            >
+              <option value="">
+                {!district
+                  ? "Select a district first"
+                  : citiesLoading
+                    ? "Loading cities..."
+                    : `Select a city (${cities.length})`}
+              </option>
               {cities.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -440,14 +389,14 @@ export default function Listings() {
             </select>
           </div>
 
-          <div className="min-w-0 md:col-span-4">
+          <div className="min-w-0 md:col-span-5">
             <label htmlFor="area" className="text-xs font-semibold uppercase tracking-wide text-muted">
-              2. Area
+              4. Area (optional)
             </label>
             <select
               id="area"
               value={area}
-              onChange={handleAreaChange}
+              onChange={(e) => handleAreaChange(e.target.value)}
               disabled={!city || areasLoading}
               className="ui-input disabled:bg-surface disabled:text-muted"
             >
@@ -456,7 +405,7 @@ export default function Listings() {
                   ? "Select a city first"
                   : areasLoading
                     ? "Loading all areas..."
-                    : `Select an area (${areas.length})`}
+                    : `All areas (${areas.length})`}
               </option>
               {areas.map((a) => (
                 <option key={a} value={a}>
@@ -466,30 +415,30 @@ export default function Listings() {
             </select>
           </div>
 
-          <div className="min-w-0 md:col-span-5">
+          <div className="min-w-0 md:col-span-7">
             <label htmlFor="college" className="text-xs font-semibold uppercase tracking-wide text-muted">
-              3. College
+              5. College
             </label>
             <select
               id="college"
               value={campusId}
               onChange={handleCampusChange}
-              disabled={!area || campusesLoading}
+              disabled={!city || campusesLoading}
               className="ui-input disabled:bg-surface disabled:text-muted"
             >
               <option value="">
-                {!area
-                  ? "Select an area first"
+                {!city
+                  ? "Select a city first"
                   : campusesLoading
                     ? "Loading colleges..."
                     : `Select a college (${campuses.length})`}
               </option>
-              {area && areaCenter && (
-                <option value="__area__">Search all PGs in {area}</option>
+              {city && areaCenter && (
+                <option value="__area__">Search all stays in {area || city}</option>
               )}
               {campuses.map((c) => (
                 <option key={c._id} value={c._id}>
-                  {c.name}
+                  {c.area ? `${c.name} (${c.area})` : c.name}
                 </option>
               ))}
             </select>
@@ -506,7 +455,7 @@ export default function Listings() {
               type="search"
               value={placeQuery}
               onChange={(e) => setPlaceQuery(e.target.value)}
-              placeholder="BIT Bangalore, IIT Bombay, Koramangala, Pune..."
+              placeholder="Alva's Institute Moodbidri, BIT Bangalore, Koramangala, Pune..."
               className="ui-input mt-0 min-w-0 flex-1"
             />
             <button type="submit" disabled={placeLoading} className="ui-btn-primary shrink-0">

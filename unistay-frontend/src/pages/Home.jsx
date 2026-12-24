@@ -1,15 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../api/client";
 import useAuth from "../hooks/useAuth";
-import {
-  getCachedAreas,
-  getCachedCampuses,
-  getCachedCities,
-  setCachedAreas,
-  setCachedCampuses,
-  setCachedCities,
-} from "../utils/campusCache";
+import useCampusHierarchy from "../hooks/useCampusHierarchy";
 import {
   ArrowRightIcon,
   BuildingIcon,
@@ -224,19 +216,43 @@ function WorkflowVisual({ stepId }) {
   );
 }
 
+const QUICK_LOCATIONS = [
+  { state: "Karnataka", district: "Bengaluru Urban", city: "Bengaluru" },
+  { state: "Karnataka", district: "Dakshina Kannada", city: "Moodbidri" },
+  { state: "Karnataka", district: "Dakshina Kannada", city: "Mangaluru" },
+  { state: "Karnataka", district: "Mysuru", city: "Mysuru" },
+  { state: "Tamil Nadu", district: "Chennai", city: "Chennai" },
+  { state: "Telangana", district: "Hyderabad", city: "Hyderabad" },
+];
+
 export default function Home() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [cities, setCities] = useState(() => getCachedCities());
-  const [city, setCity] = useState("");
-  const [areas, setAreas] = useState([]);
-  const [areasLoading, setAreasLoading] = useState(false);
-  const [area, setArea] = useState("");
-  const [campuses, setCampuses] = useState([]);
-  const [campusesLoading, setCampusesLoading] = useState(false);
-  const [areaCenter, setAreaCenter] = useState(null);
-  const [campusId, setCampusId] = useState("");
+  const {
+    states,
+    stateName,
+    districts,
+    districtsLoading,
+    district,
+    cities,
+    citiesLoading,
+    city,
+    areas,
+    areasLoading,
+    area,
+    campuses,
+    campusesLoading,
+    areaCenter,
+    campusId,
+    setCampusId,
+    handleStateChange,
+    handleDistrictChange,
+    handleCityChange,
+    handleAreaChange,
+    selectQuickLocation,
+  } = useCampusHierarchy();
+
   const [placeQuery, setPlaceQuery] = useState("");
   const [activeStep, setActiveStep] = useState(0);
   const [workflowPaused, setWorkflowPaused] = useState(false);
@@ -252,95 +268,6 @@ export default function Home() {
     return () => clearInterval(timer);
   }, [workflowPaused]);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get("/campuses/cities")
-      .then((res) => {
-        if (cancelled) return;
-        const fresh = res.data.cities || [];
-        if (fresh.length > 0) {
-          setCities(fresh);
-          setCachedCities(fresh);
-        }
-      })
-      .catch(() => null);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!city) return undefined;
-    let cancelled = false;
-    api
-      .get("/campuses/areas", { params: { city } })
-      .then((res) => {
-        if (cancelled) return;
-        const fresh = res.data.areas || [];
-        if (fresh.length > 0) {
-          setAreas(fresh);
-          setCachedAreas(city, fresh);
-        }
-      })
-      .catch(() => null)
-      .finally(() => {
-        if (!cancelled) setAreasLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [city]);
-
-  useEffect(() => {
-    if (!area) return undefined;
-    let cancelled = false;
-    api
-      .get("/campuses", { params: { city, area } })
-      .then((res) => {
-        if (cancelled) return;
-        const nextCampuses = res.data.campuses || [];
-        const nextCenter = res.data.areaCenter || null;
-        if (nextCampuses.length > 0 || nextCenter) {
-          setCampuses(nextCampuses);
-          setAreaCenter(nextCenter);
-          setCachedCampuses(city, area, { campuses: nextCampuses, areaCenter: nextCenter });
-        }
-      })
-      .catch(() => null)
-      .finally(() => {
-        if (!cancelled) setCampusesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [city, area]);
-
-  function selectCityValue(next) {
-    const instantAreas = next ? getCachedAreas(next) : [];
-    setCity(next);
-    setArea("");
-    setAreas(instantAreas);
-    setCampusId("");
-    setCampuses([]);
-    setAreaCenter(null);
-    setAreasLoading(Boolean(next) && instantAreas.length === 0);
-  }
-
-  function handleCityChange(e) {
-    selectCityValue(e.target.value);
-  }
-
-  function handleAreaChange(e) {
-    const next = e.target.value;
-    const instant = next ? getCachedCampuses(city, next) : { campuses: [], areaCenter: null };
-    setArea(next);
-    setCampusId("");
-    setCampuses(instant.campuses);
-    setAreaCenter(instant.areaCenter);
-    setCampusesLoading(Boolean(next) && instant.campuses.length === 0 && !instant.areaCenter);
-  }
-
   function handleSearchSubmit(e) {
     e.preventDefault();
     const chosenCampus = campuses.find((c) => c._id === campusId);
@@ -355,18 +282,19 @@ export default function Home() {
         radius: "3",
       });
       dest = `/listings?${params.toString()}`;
-    } else if (areaCenter && area) {
+    } else if (areaCenter && (area || city)) {
+      const label = [area, city, district, stateName].filter(Boolean).join(", ");
       const params = new URLSearchParams({
         lat: String(areaCenter.latitude),
         lng: String(areaCenter.longitude),
-        place: city ? `${area}, ${city}` : area,
+        place: label,
         radius: "3",
       });
       dest = `/listings?${params.toString()}`;
     } else if (placeQuery.trim()) {
       state = { prefillPlace: placeQuery.trim() };
-    } else if (area || city) {
-      state = { prefillPlace: [area, city].filter(Boolean).join(", ") };
+    } else if (area || city || district || stateName) {
+      state = { prefillPlace: [area, city, district, stateName].filter(Boolean).join(", ") };
     }
 
     navigate(dest, { state });
@@ -456,19 +384,71 @@ export default function Home() {
           <form
             onSubmit={handleSearchSubmit}
             aria-label="Search housing near a campus"
-            className="ui-card grid min-w-0 gap-4 p-5 transition-shadow duration-200 hover:shadow-md sm:grid-cols-3 lg:col-span-8"
+            className="ui-card grid min-w-0 gap-3.5 p-5 transition-shadow duration-200 hover:shadow-md sm:grid-cols-2 lg:col-span-8"
           >
             <div className="min-w-0">
+              <label htmlFor="home-state" className="text-xs font-semibold uppercase tracking-wide text-muted">
+                1. State
+              </label>
+              <select
+                id="home-state"
+                value={stateName}
+                onChange={(e) => handleStateChange(e.target.value)}
+                className="ui-input"
+              >
+                <option value="">Select state</option>
+                {states.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="min-w-0">
+              <label htmlFor="home-district" className="text-xs font-semibold uppercase tracking-wide text-muted">
+                2. District
+              </label>
+              <select
+                id="home-district"
+                value={district}
+                onChange={(e) => handleDistrictChange(e.target.value)}
+                disabled={!stateName || districtsLoading}
+                className="ui-input disabled:bg-surface disabled:text-muted"
+              >
+                <option value="">
+                  {!stateName
+                    ? "Select state first"
+                    : districtsLoading
+                      ? "Loading districts..."
+                      : `Select district (${districts.length})`}
+                </option>
+                {districts.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="min-w-0">
               <label htmlFor="home-city" className="text-xs font-semibold uppercase tracking-wide text-muted">
-                1. City
+                3. City / Town
               </label>
               <select
                 id="home-city"
                 value={city}
-                onChange={handleCityChange}
-                className="ui-input"
+                onChange={(e) => handleCityChange(e.target.value)}
+                disabled={!district || citiesLoading}
+                className="ui-input disabled:bg-surface disabled:text-muted"
               >
-                <option value="">Select city</option>
+                <option value="">
+                  {!district
+                    ? "Select district first"
+                    : citiesLoading
+                      ? "Loading cities..."
+                      : `Select city (${cities.length})`}
+                </option>
                 {cities.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -479,12 +459,12 @@ export default function Home() {
 
             <div className="min-w-0">
               <label htmlFor="home-area" className="text-xs font-semibold uppercase tracking-wide text-muted">
-                2. Area
+                4. Area (optional)
               </label>
               <select
                 id="home-area"
                 value={area}
-                onChange={handleAreaChange}
+                onChange={(e) => handleAreaChange(e.target.value)}
                 disabled={!city || areasLoading}
                 className="ui-input disabled:bg-surface disabled:text-muted"
               >
@@ -493,7 +473,7 @@ export default function Home() {
                     ? "Select city first"
                     : areasLoading
                       ? "Loading areas..."
-                      : `Select area (${areas.length})`}
+                      : `All areas (${areas.length})`}
                 </option>
                 {areas.map((a) => (
                   <option key={a} value={a}>
@@ -503,35 +483,35 @@ export default function Home() {
               </select>
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 sm:col-span-2">
               <label htmlFor="home-college" className="text-xs font-semibold uppercase tracking-wide text-muted">
-                3. College
+                5. College
               </label>
               <select
                 id="home-college"
                 value={campusId}
                 onChange={(e) => setCampusId(e.target.value)}
-                disabled={!area || campusesLoading}
+                disabled={!city || campusesLoading}
                 className="ui-input disabled:bg-surface disabled:text-muted"
               >
                 <option value="">
-                  {!area
-                    ? "Select area first"
+                  {!city
+                    ? "Select city first"
                     : campusesLoading
                       ? "Loading colleges..."
                       : campuses.length === 0
-                        ? "All PGs in this area"
+                        ? "All stays in this city/area"
                         : `Select college (${campuses.length})`}
                 </option>
                 {campuses.map((c) => (
                   <option key={c._id} value={c._id}>
-                    {c.name}
+                    {c.area ? `${c.name} (${c.area})` : c.name}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="min-w-0 sm:col-span-3">
+            <div className="min-w-0 sm:col-span-2">
               <label htmlFor="home-place" className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Or search any college, area, or city across India
               </label>
@@ -541,7 +521,7 @@ export default function Home() {
                   type="search"
                   value={placeQuery}
                   onChange={(e) => setPlaceQuery(e.target.value)}
-                  placeholder="For example: BIT Bangalore, IIT Bombay, or Pune"
+                  placeholder="For example: Alva's Institute Moodbidri, BIT Bangalore, or Pune"
                   className="ui-input mt-0 min-w-0 flex-1"
                 />
                 <button type="submit" className="ui-btn-primary group shrink-0 px-5">
@@ -549,21 +529,19 @@ export default function Home() {
                   <span>Find place</span>
                 </button>
               </div>
-              {cities.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-muted">Quick cities:</span>
-                  {cities.slice(0, 6).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => selectCityValue(c)}
-                      className={city === c ? "ui-chip-active" : "ui-chip"}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-muted">Quick picks:</span>
+                {QUICK_LOCATIONS.map((q) => (
+                  <button
+                    key={q.city}
+                    type="button"
+                    onClick={() => selectQuickLocation(q)}
+                    className={city === q.city ? "ui-chip-active" : "ui-chip"}
+                  >
+                    {q.city}
+                  </button>
+                ))}
+              </div>
             </div>
           </form>
 

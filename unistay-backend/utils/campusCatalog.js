@@ -1,10 +1,18 @@
 const { normalizeAreaKey } = require("./placeDedupe");
+const {
+  getCityMeta,
+  getCuratedStates,
+  getCuratedDistricts,
+  getCuratedCities,
+} = require("./indiaGeography");
 // Merged with MongoDB records and live multi-API results (Geoapify + Photon + Overpass)
 // so major neighbourhoods and universities appear immediately even on slow connections.
 
 const CITY_CENTERS = {
   bengaluru: { latitude: 12.9716, longitude: 77.5946 },
   bangalore: { latitude: 12.9716, longitude: 77.5946 },
+  moodbidri: { latitude: 13.0684, longitude: 74.9947 },
+  moodabidri: { latitude: 13.0684, longitude: 74.9947 },
   mysuru: { latitude: 12.2958, longitude: 76.6394 },
   chennai: { latitude: 13.0827, longitude: 80.2707 },
   hyderabad: { latitude: 17.385, longitude: 78.4867 },
@@ -13,6 +21,12 @@ const CITY_CENTERS = {
   delhi: { latitude: 28.6139, longitude: 77.209 },
   "new delhi": { latitude: 28.6139, longitude: 77.209 },
   kolkata: { latitude: 22.5726, longitude: 88.3639 },
+};
+
+const MOODBIDRI_AREA_CENTERS = {
+  mijar: { latitude: 13.0236, longitude: 74.9676 },
+  "moodbidri town": { latitude: 13.0684, longitude: 74.9947 },
+  vidyagiri: { latitude: 13.0635, longitude: 74.9768 },
 };
 
 const BENGALURU_AREA_CENTERS = {
@@ -550,23 +564,103 @@ const CURATED_COLLEGES = [
   { name: "Acharya Institute of Technology", shortNames: ["Acharya"], area: "Peenya", city: "Bengaluru", latitude: 13.0846, longitude: 77.4848 },
   { name: "The Oxford College of Engineering", shortNames: ["TOCE"], area: "Bommanahalli", city: "Bengaluru", latitude: 12.9038, longitude: 77.6305 },
   { name: "Azim Premji University", shortNames: ["APU"], area: "Sarjapur", city: "Bengaluru", latitude: 12.8621, longitude: 77.7916 },
-  { name: "Alliance University", shortNames: ["Alliance"], area: "Attibele", city: "Bengaluru", latitude: 12.7302, longitude: 77.7069 },
+  {
+    name: "Alliance University",
+    shortNames: ["Alliance"],
+    area: "Attibele",
+    city: "Bengaluru",
+    district: "Bengaluru Urban",
+    state: "Karnataka",
+    latitude: 12.7302,
+    longitude: 77.7069,
+  },
+  {
+    name: "Alva's Institute of Engineering and Technology",
+    shortNames: [
+      "AIET",
+      "Alvas Institute of Technology",
+      "Alva's Institute of Technology Moodbidri",
+      "Alvas Moodbidri",
+    ],
+    area: "Mijar",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.023614,
+    longitude: 74.967633,
+  },
+  {
+    name: "Mangalore Institute of Technology and Engineering",
+    shortNames: ["MITE", "MITE Moodbidri"],
+    area: "Mijar",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.05194,
+    longitude: 74.96472,
+  },
+  {
+    name: "Alva's Education Foundation (Vidyagiri)",
+    shortNames: ["Alvas College", "Alvas Vidyagiri"],
+    area: "Vidyagiri",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.063457,
+    longitude: 74.976774,
+  },
+  {
+    name: "Alva's Homoeopathic Medical College",
+    shortNames: ["Alvas Homoeopathic", "Alva's Homeopathy College"],
+    area: "Mijar",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.026495,
+    longitude: 74.966358,
+  },
+  {
+    name: "Sri Mahaveera College",
+    shortNames: ["Mahaveera College Moodbidri"],
+    area: "Moodbidri Town",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.064003,
+    longitude: 75.015352,
+  },
+  {
+    name: "Shri Dhaval College",
+    shortNames: ["Dhaval College Moodbidri"],
+    area: "Moodbidri Town",
+    city: "Moodbidri",
+    district: "Dakshina Kannada",
+    state: "Karnataka",
+    latitude: 13.073487,
+    longitude: 75.00205,
+  },
 ];
+
+CURATED_CITY_AREAS.moodbidri = ["Mijar", "Moodbidri Town", "Vidyagiri"];
 
 function getCuratedAreas(city) {
   const key = String(city || "").trim().toLowerCase();
   if (key === "bangalore") return CURATED_CITY_AREAS.bengaluru;
+  if (key === "moodabidri") return CURATED_CITY_AREAS.moodbidri;
   if (key === "new delhi") return CURATED_CITY_AREAS.delhi;
   return CURATED_CITY_AREAS[key] || [];
 }
 
 function getCityCenter(city) {
   const key = String(city || "").trim().toLowerCase();
-  return CITY_CENTERS[key] || null;
+  if (CITY_CENTERS[key]) return CITY_CENTERS[key];
+  const meta = getCityMeta(city);
+  return meta ? { latitude: meta.latitude, longitude: meta.longitude } : null;
 }
 
 function getCuratedAreaColleges(city, area) {
-  const cityKey = String(city || "").trim().toLowerCase();
+  const meta = getCityMeta(city);
+  const cityKey = (meta ? meta.city : String(city || "").trim()).toLowerCase();
   const rawAreaKey = String(area || "").trim().toLowerCase();
   const areaKey = normalizeAreaKey(area);
   const isBlr = !cityKey || cityKey === "bengaluru" || cityKey === "bangalore";
@@ -574,12 +668,25 @@ function getCuratedAreaColleges(city, area) {
   const campuses = CURATED_COLLEGES.filter(
     (c) =>
       (!cityKey || (isBlr && c.city === "Bengaluru") || c.city.toLowerCase() === cityKey) &&
-      normalizeAreaKey(c.area) === areaKey
-  ).map((c, idx) => ({ ...c, _id: `catalog-${areaKey.replace(/\s+/g, "-")}-${idx}`, source: "catalog" }));
+      (!areaKey || normalizeAreaKey(c.area) === areaKey)
+  ).map((c, idx) => ({
+    ...c,
+    state: c.state || meta?.state || "Karnataka",
+    district: c.district || meta?.district || "Bengaluru Urban",
+    _id: `catalog-${(areaKey || cityKey || "all").replace(/\s+/g, "-")}-${idx}`,
+    source: "catalog",
+  }));
 
-  const areaCenter = isBlr
-    ? BENGALURU_AREA_CENTERS[rawAreaKey] || BENGALURU_AREA_CENTERS[areaKey] || null
-    : null;
+  let areaCenter = null;
+  if (areaKey) {
+    if (isBlr) {
+      areaCenter = BENGALURU_AREA_CENTERS[rawAreaKey] || BENGALURU_AREA_CENTERS[areaKey] || null;
+    } else if (cityKey === "moodbidri" || cityKey === "moodabidri") {
+      areaCenter = MOODBIDRI_AREA_CENTERS[rawAreaKey] || MOODBIDRI_AREA_CENTERS[areaKey] || null;
+    }
+  } else if (cityKey) {
+    areaCenter = getCityCenter(city);
+  }
   return { campuses, areaCenter };
 }
 
@@ -588,6 +695,10 @@ module.exports = {
   CURATED_CITY_AREAS,
   BENGALURU_AREA_CENTERS,
   CURATED_COLLEGES,
+  getCityMeta,
+  getCuratedStates,
+  getCuratedDistricts,
+  getCuratedCities,
   getCuratedAreas,
   getCityCenter,
   getCuratedAreaColleges,

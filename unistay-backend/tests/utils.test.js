@@ -58,6 +58,16 @@ describe("fuzzy campus matching", () => {
   test("normalizes punctuation and extra spaces", () => {
     expect(normalize("  B.I.T - Bangalore! ")).toBe("b i t bangalore");
   });
+
+  test("matches campus names combined with city/area like Alva's Moodbidri", () => {
+    const alvas = {
+      name: "Alva's Institute of Engineering and Technology",
+      shortNames: ["AIET"],
+      area: "Mijar",
+      city: "Moodbidri",
+    };
+    expect(scoreCampus("Alva's Institute of Technology Moodbidri", alvas)).toBe(80);
+  });
 });
 
 

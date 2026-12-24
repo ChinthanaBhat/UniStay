@@ -62,6 +62,22 @@ function scoreCampus(query, campus) {
     const matched = qWords.filter((w) => wordMatches(w, targetWords)).length;
     best = Math.max(best, (matched / qWords.length) * 80);
   }
+
+  // Also match queries that combine the college name with its area, city, or district
+  // (e.g. "Alva's Institute of Technology moodbidri"), when at least one name word matches.
+  if (best < 80 && best > 0) {
+    const locWords = words([campus.area, campus.city, campus.district, campus.state].filter(Boolean).join(" "));
+    if (locWords.length > 0) {
+      const nameWords = names.flatMap((n) => words(n));
+      const matchedName = qWords.some((w) => wordMatches(w, nameWords));
+      if (matchedName) {
+        const combined = [...nameWords, ...locWords];
+        const matched = qWords.filter((w) => wordMatches(w, combined)).length;
+        best = Math.max(best, (matched / qWords.length) * 80);
+      }
+    }
+  }
+
   return best;
 }
 

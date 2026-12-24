@@ -102,4 +102,38 @@ describe("getOsmNearby keeps working when a service is down", () => {
     expect(result.places).toHaveLength(1);
     expect(result.places[0].address).toBe("Basavanagudi, Bengaluru");
   });
+
+  test("falls back to broad accommodation categories when hostel/PG search is empty", async () => {
+    const q = nextCoords();
+    global.fetch = jest.fn(async (url) => {
+      const s = String(url);
+      if (s.includes("categories=accommodation.hostel")) {
+        return { ok: true, json: async () => ({ features: [] }) };
+      }
+      if (s.includes("categories=accommodation&")) {
+        return {
+          ok: true,
+          json: async () => ({
+            features: [
+              {
+                properties: {
+                  name: "Athmi Hotel",
+                  lat: q.lat + 0.005,
+                  lon: q.lng + 0.005,
+                  categories: ["accommodation", "accommodation.hotel"],
+                },
+                geometry: { coordinates: [q.lng + 0.005, q.lat + 0.005] },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: false, status: 404 };
+    });
+
+    const result = await getOsmNearby(q);
+    expect(result.places).toHaveLength(1);
+    expect(result.places[0].name).toBe("Athmi Hotel");
+    expect(result.places[0].type).toBe("Lodge / Hotel");
+  });
 });

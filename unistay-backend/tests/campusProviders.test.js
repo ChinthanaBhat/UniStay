@@ -1,4 +1,7 @@
 const {
+  getCuratedStates,
+  getCuratedDistricts,
+  getCuratedCities,
   getCuratedAreas,
   getCityCenter,
   getCuratedAreaColleges,
@@ -215,5 +218,22 @@ describe("curated campus catalog and multi-provider discovery", () => {
       "Maharani Cluster University",
       "Maharani's Science College for Women",
     ]);
+  });
+
+  test("supports State -> District -> City -> Area -> College discovery including Moodbidri", () => {
+    const states = getCuratedStates();
+    expect(states).toContain("Karnataka");
+    const districts = getCuratedDistricts("Karnataka");
+    expect(districts).toEqual(expect.arrayContaining(["Bengaluru Urban", "Dakshina Kannada", "Mysuru"]));
+    const dkCities = getCuratedCities({ state: "Karnataka", district: "Dakshina Kannada" });
+    expect(dkCities).toEqual(expect.arrayContaining(["Mangaluru", "Moodbidri"]));
+
+    const moodAll = getCuratedAreaColleges("Moodbidri", "");
+    expect(moodAll.campuses.map((c) => c.name)).toContain(
+      "Alva's Institute of Engineering and Technology"
+    );
+    const mijar = getCuratedAreaColleges("Moodbidri", "Mijar");
+    expect(mijar.areaCenter).toEqual({ latitude: 13.0236, longitude: 74.9676 });
+    expect(mijar.campuses.map((c) => c.name)).toContain("Mangalore Institute of Technology and Engineering");
   });
 });
