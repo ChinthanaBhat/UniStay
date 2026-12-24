@@ -26,10 +26,27 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: true, minlength: 8, select: false },
     role: { type: String, enum: ["student", "host", "admin"], required: true },
-    // Students: true automatically if the email domain matches an allowed institution.
+    // Students: true once they open the verification link sent to their institutional email.
     // Hosts: false until an admin manually verifies their uploaded ID.
     isVerified: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
+    // Students with a personal (non-college) email must be approved by an admin using a college ID photo.
+    // "not_required" for everyone else, including every account created before this feature.
+    approvalStatus: {
+      type: String,
+      enum: ["not_required", "email_pending", "pending", "approved", "rejected"],
+      default: "not_required",
+    },
+    approvalRejectionReason: { type: String, trim: true, maxlength: 500, default: "" },
+    studentIdPublicId: { type: String, select: false }, // deleted from Cloudinary once an admin decides
+    emailNotifications: { type: Boolean, default: true },
+    wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: "Property" }],
     preferences: { type: preferenceSchema, default: () => ({}) },
+    passwordChangedAt: { type: Date }, // tokens issued before this are rejected
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false },
+    emailVerifyToken: { type: String, select: false },
+    emailVerifyExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );

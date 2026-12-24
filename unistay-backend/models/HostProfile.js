@@ -13,6 +13,7 @@ const hostProfileSchema = new mongoose.Schema(
       enum: ["pending", "verified", "rejected"],
       default: "pending",
     },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: "" },
     responseRate: { type: Number, default: 0, min: 0, max: 100 }, // percentage
     totalInquiries: { type: Number, default: 0 },
     respondedInquiries: { type: Number, default: 0 },

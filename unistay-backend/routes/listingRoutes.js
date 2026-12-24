@@ -8,23 +8,34 @@ const {
   deleteProperty,
   getNearbyProperties,
 } = require("../controllers/listingController");
+const {
+  getPropertyReviews,
+  createReview,
+  deleteReview,
+} = require("../controllers/reviewController");
+const { createReport } = require("../controllers/reportController");
 const validate = require("../middleware/validate");
+const { createReviewSchema } = require("../validators/reviewValidators");
+const { createReportSchema } = require("../validators/reportValidators");
 const {
   createPropertySchema,
   updatePropertySchema,
   nearbyQuerySchema,
   browseQuerySchema,
 } = require("../validators/propertyValidators");
-const { protect, authorize } = require("../middleware/auth");
+const { protect, optionalProtect, authorize } = require("../middleware/auth");
 const upload = require("../middleware/upload");
 
 const router = express.Router();
 
-// Fixed paths must come before "/:id", or Express treats "nearby" and "mine" as ids.
-router.get("/nearby", validate(nearbyQuerySchema, "query"), getNearbyProperties);
+router.get("/nearby", optionalProtect, validate(nearbyQuerySchema, "query"), getNearbyProperties);
 router.get("/mine", protect, authorize("host"), getMyProperties);
-router.get("/", validate(browseQuerySchema, "query"), browseProperties);
-router.get("/:id", getProperty);
+router.get("/", protect, authorize("student", "admin"), validate(browseQuerySchema, "query"), browseProperties);
+router.get("/:propertyId/reviews", optionalProtect, getPropertyReviews);
+router.post("/:propertyId/reviews", protect, authorize("student"), validate(createReviewSchema), createReview);
+router.delete("/:propertyId/reviews/:reviewId", protect, deleteReview);
+router.post("/:propertyId/report", protect, authorize("student", "admin"), validate(createReportSchema), createReport);
+router.get("/:id", optionalProtect, getProperty);
 
 router.post(
   "/",
