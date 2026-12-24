@@ -1,7 +1,6 @@
 # UniStay
 
-Verified student housing marketplace built with the MERN stack for college students (final-year MCA project MPRJ384, Department of MCA, BIT Bangalore).
-
+Verified student housing marketplace built with the MERN stack for college students 
 ## Implemented Features
 
 - **Role-based authentication (`student`, `host`, `admin`):** JWT stored in an `httpOnly` cookie, domain-verified student registration (`ALLOWED_STUDENT_EMAIL_DOMAINS`), manual host verification, plus an `/account` page (`PATCH /api/auth/preferences` & `PATCH /api/auth/password`) for student housing preferences and password changes.
