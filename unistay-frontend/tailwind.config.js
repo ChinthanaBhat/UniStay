@@ -4,17 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        brand: "#372F8C",
-        accent: "#EF476F",
-        verified: { DEFAULT: "#0F9D8D", dark: "#0A6B60" },
-        surface: "#F7F7F5",
-        ink: "#1A1A18",
+        brand: { DEFAULT: "#0F766E", dark: "#115E59", soft: "#E6F4F1" },
+        accent: { DEFAULT: "#F4694C", 500: "#B83B20" },
+        verified: { DEFAULT: "#15803D", dark: "#15803D" },
+        surface: { DEFAULT: "#FAF7F2", tint: "#E6F4F1" },
+        ink: "#1F2937",
+        muted: "#6B7280",
       },
       fontFamily: {
-        heading: ['"Space Grotesk"', "sans-serif"],
+        heading: ['"Plus Jakarta Sans"', "sans-serif"],
         body: ["Inter", "sans-serif"],
       },
-      borderRadius: { card: "12px" },
+      borderRadius: {
+        card: "16px",
+        btn: "10px",
+      },
     },
   },
   plugins: [],

@@ -3,10 +3,243 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-surface font-body text-ink;
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  h1, h2, h3 {
-    @apply font-heading;
+
+  body {
+    @apply bg-surface font-body text-ink selection:bg-brand-soft selection:text-ink;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight text-ink;
+  }
+}
+
+@keyframes uiFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes uiScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uiFloatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes uiFloatReverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, 8px, 0);
+  }
+}
+
+@keyframes uiPingSoft {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  75%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes uiRadarRing {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes uiPinDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.85);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uiBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes uiSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes uiStepProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ui-fade-up,
+  .ui-scale-in,
+  .ui-float-slow,
+  .ui-float-reverse,
+  .ui-ping-soft,
+  .ui-radar-ring,
+  .ui-radar-ring-delay,
+  .ui-pin-drop,
+  .ui-bar-grow,
+  .ui-slide-in-right,
+  .ui-step-progress {
+    animation: none !important;
+  }
+}
+
+@layer components {
+  .ui-fade-up {
+    animation: uiFadeUp 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-scale-in {
+    animation: uiScaleIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-float-slow {
+    animation: uiFloatSlow 6s ease-in-out infinite;
+  }
+
+  .ui-float-reverse {
+    animation: uiFloatReverse 7s ease-in-out infinite;
+  }
+
+  .ui-ping-soft {
+    animation: uiPingSoft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .ui-radar-ring {
+    animation: uiRadarRing 3.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+
+  .ui-radar-ring-delay {
+    animation: uiRadarRing 3.4s cubic-bezier(0.16, 1, 0.3, 1) 1.7s infinite;
+  }
+
+  .ui-pin-drop {
+    animation: uiPinDrop 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-bar-grow {
+    transform-origin: left;
+    animation: uiBarGrow 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-slide-in-right {
+    animation: uiSlideInRight 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .ui-step-progress {
+    transform-origin: left;
+    animation: uiStepProgress 4.5s linear forwards;
+  }
+
+  .ui-delay-1 {
+    animation-delay: 80ms;
+  }
+
+  .ui-delay-2 {
+    animation-delay: 160ms;
+  }
+
+  .ui-delay-3 {
+    animation-delay: 240ms;
+  }
+
+  .ui-card {
+    @apply rounded-card border border-ink/10 bg-white shadow-sm;
+  }
+
+  .ui-card-interactive {
+    @apply rounded-card border border-ink/10 bg-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:border-brand/30 hover:shadow-md;
+  }
+
+  .ui-input {
+    @apply mt-1.5 w-full rounded-btn border border-ink/20 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-dark/25;
+  }
+
+  .ui-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-btn bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-dark focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-60;
+  }
+
+  .ui-btn-brand {
+    @apply inline-flex items-center justify-center gap-2 rounded-btn bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-dark focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-60;
+  }
+
+  .ui-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-btn border border-ink/20 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-dark hover:bg-brand-soft/60 hover:text-brand-dark active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-dark focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .ui-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-btn border border-red-700 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 transition-all duration-200 ease-out hover:bg-red-50 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-red-700 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-60;
+  }
+
+  .ui-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-1.5 text-xs font-semibold text-brand-dark transition-all duration-150 hover:border-brand-dark hover:bg-brand-soft/80 active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand-dark;
+  }
+
+  .ui-chip-active {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-brand-dark active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand-dark focus:ring-offset-1;
   }
 }

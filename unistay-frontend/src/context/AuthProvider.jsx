@@ -15,16 +15,17 @@ export default function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (email, password) => {
-    const res = await api.post("/auth/login", { email, password });
+  const login = useCallback(async (email, password, remember = false) => {
+    const res = await api.post("/auth/login", { email, password, remember });
     setUser(res.data.user);
     return res.data.user;
   }, []);
 
   const register = useCallback(async (payload) => {
     const res = await api.post("/auth/register", payload);
-    setUser(res.data.user);
-    return res.data.user;
+    // Students with a personal email are locked until an admin approves their ID, so no session yet.
+    if (!res.data.pendingApproval && !res.data.verificationRequired) setUser(res.data.user);
+    return res.data; // includes user, verificationEmailSent and (dev only) devVerifyPath
   }, []);
 
   const logout = useCallback(async () => {
@@ -32,9 +33,13 @@ export default function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const updateUser = useCallback((nextUser) => {
+    setUser(nextUser);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout]
+    () => ({ user, loading, login, register, logout, updateUser }),
+    [user, loading, login, register, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
